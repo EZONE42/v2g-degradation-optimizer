@@ -3,11 +3,10 @@
 > **Economic Feasibility & Battery Degradation-Aware V2G Scheduling Simulator**
 > *Case Study: SK Hynix Commuter Fleet (20 Hyundai Elec City Double-Decker Buses)*
 
+[![V2G Model CI](https://github.com/EZONE42/v2g-degradation-optimizer/actions/workflows/ci.yml/badge.svg)](https://github.com/EZONE42/v2g-degradation-optimizer/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/Python-3.9%2B-blue.svg)](https://www.python.org/)
 [![Optimization](https://img.shields.io/badge/Optimization-Degradation--Penalty-green.svg)]()
 [![Domain](<https://img.shields.io/badge/Domain-Battery%20%7C%20V2G%20%7C%20SmartGrid-orange.svg>)]()
-
----
 
 ## 📌 Executive Summary
 
