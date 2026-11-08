@@ -1,0 +1,91 @@
+# ============================================================================
+# V2G Degradation Optimizer — 기본 입력값
+# 상태(status): confirmed = 공개 자료로 확인 / estimated = 근거 있는 추정 /
+#               assumed = 가정(민감도 대상) / quote_pending = 견적 전 설비비
+# 모든 금액은 원(KRW), 에너지는 kWh, 출력은 kW 기준
+# ============================================================================
+
+fleet:
+  n_bus: 20
+  pack_kwh: 384.0              # confirmed — 현대 일렉시티 2층 카탈로그 2026.01
+  soc_max: 0.90
+  # 편도 에너지 = (용량 ÷ 인증 주행거리) × (만석 총중량 ÷ 공차 중량) × 계절 배수 × 편도 거리
+  # estimated — 인증 전비 기반 추정. 운수사 실측 전비가 들어오면 trip_kwh_override 에 넣는다
+  certified_range_km: 447      # confirmed — 현대차 카탈로그 2026.01 (정속모드)
+  gross_weight_kg: 22245       # confirmed — 만석 총중량
+  seats: 71                    # confirmed — 1층 12 + 2층 59
+  passenger_kg: 70             # assumed
+  one_way_km: 70               # assumed — 지역 차고지 ↔ 이천 (차고지 이동 포함)
+  season_multiplier:           # Lee et al. 2024, Energy Convers. Manag. 306, 118289 (4·14 ℃ 보간), 여름은 팀 지정
+    spring_fall: 1.0
+    summer: 1.2
+    winter: 1.1394
+    cold_snap: 1.354           # 한파 스트레스 테스트용 (기본 실행에는 쓰지 않음)
+  trip_kwh_override: null      # 예: {spring_fall: 80, summer: 95, winter: 90}
+
+schedule:                      # 근무일 W 사이클 = W-1일 19:00 → W일 19:00, 30분 × 48칸
+  dt_h: 0.5
+  n_step: 48
+  start_hour: 19.0
+  # 칸 범위 [시작, 끝) — 19:00 기준 0번 칸
+  depot: [0, 24]               # 19:00–07:00 지역 차고지
+  drive_am: [24, 27]           # 07:00–08:30 출근 운행
+  site: [27, 45]               # 08:30–17:30 이천 공장
+  drive_pm: [45, 48]           # 17:30–19:00 퇴근 운행
+
+efficiency:
+  charge: 0.90                 # assumed — 계통→배터리 (충전기 손실 포함). --eta 로 민감도
+  discharge: 0.90              # assumed — 배터리→계통
+
+tariff:                        # confirmed — 한전 전기차 충전전력(고압) 2026-04-16, 원/kWh (경·중·최대)
+  energy:
+    summer: [79.2, 137.4, 190.4]
+    spring_fall: [80.2, 91.0, 94.9]
+    winter: [96.6, 127.7, 165.5]
+  adder: 14.0                  # confirmed — 기후환경 9 + 연료비조정 5 (2026 4분기)
+  fund_factor: 1.027           # confirmed — 전력산업기반기금 2.7% (2025-07 시행)
+  basic_per_kw_month: 2580.0   # confirmed — 충전용 기본요금
+  contract_step_kw: 50
+  min_site_contract_kw: 100
+
+market:
+  smp_file: data/smp_kpx_hourly_2025-01-01_2026-09-30.csv   # confirmed — KPX EPSIS 육지 SMP
+  temp_file: data/temp_icheon_asos203_hourly_2024_2025.csv  # confirmed — 기상청 ASOS 203 이천
+  periods:
+    "2025": ["20250101", "20251231"]
+    recent: ["20251001", "20260930"]
+  # 2025·2026 평일 공휴일 (kholidayz.com, 2026-10-20 조회; 2026 제헌절·근로자의 날 포함)
+  holidays: ["20250101", "20250127", "20250128", "20250129", "20250130", "20250303",
+             "20250505", "20250506", "20250603", "20250606", "20250815", "20251003",
+             "20251006", "20251007", "20251008", "20251009", "20251225",
+             "20260101", "20260216", "20260217", "20260218", "20260302", "20260501",
+             "20260505", "20260525", "20260603", "20260717", "20260817", "20260924",
+             "20260925"]
+
+battery:
+  pack_value_usd_per_kwh: 128.0  # confirmed — BNEF 2025 NMC 팩 평균
+  krw_per_usd: 1331.4            # confirmed — 2026-10-16 종가
+  eol_loss: 0.20                 # 용량 손실 20% = 팩 가치 100% 소진으로 환산
+  degradation_scalar: 1.3        # NREL BLAST-Lite NMC_Gr_50Ah_B1 권장 보정
+  # HG2 실측 사이클 온도 보정 f_cyc(T) — scripts 없이 `v2g calibrate` 로 재현
+  hg2_correction:
+    temp_c: [0.0, 10.0, 25.0, 40.0]
+    factor: [2.0, 1.7, 0.9, 0.77]
+  life_years: 20
+  # LP 안의 방전 처리량 열화 벌점 초기값 (원/배터리 kWh)
+  lp_deg_penalty: {spring_fall: 8.0, summer: 6.3, winter: 15.7}
+
+thermal:                       # assumed — 현대차 BMS 사양 확인 필요
+  ref_heat_capacity_kwh_per_k: 0.58   # 아폴로 팩 열용량 → 용량 비례로 환산
+  ref_pack_kwh: 342.1
+  tau_h: 8.0                   # 주차 중 외기 수렴 시정수
+  heat_target_c: 10.0          # 충전·운행 중 팩 보온 목표
+  cool_target_c: 35.0
+  max_heat_rate_c_per_h: 6.0
+
+capex:                         # quote_pending — 운영비와 분리해서 보고
+  site_charger_total: 330000000      # 이천 60 kW 10+1기 (기당 3,000만)
+  depot_charger_unit: 32000000       # 차고지 100 kW 2채널 1기
+  depot_charger_om_per_year: 660000  # 기당 O&M
+  bidirectional_increment: 35000000  # 양방향 증분/기
+  life_years: 10

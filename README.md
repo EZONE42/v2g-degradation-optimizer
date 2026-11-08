@@ -1,102 +1,206 @@
-# V2G-Degradation-Optimizer
+# V2G Degradation Optimizer
 
-> **Economic Feasibility & Battery Degradation-Aware V2G Scheduling Simulator**
-> *Case Study: SK Hynix Commuter Fleet (20 Hyundai Elec City Double-Decker Buses)*
+> **열화를 비용으로 넣은 전기 통근버스 V2G 스케줄링·경제성 모델**
+> 현대 일렉시티 2층 전기버스(NCM 384 kWh) 20대 · 지역 차고지 ↔ SK하이닉스 이천캠퍼스 통근 노선
 
-[![V2G Model CI](https://github.com/EZONE42/v2g-degradation-optimizer/actions/workflows/ci.yml/badge.svg)](https://github.com/EZONE42/v2g-degradation-optimizer/actions/workflows/ci.yml)
-[![Python](https://img.shields.io/badge/Python-3.9%2B-blue.svg)](https://www.python.org/)
-[![Optimization](https://img.shields.io/badge/Optimization-Degradation--Penalty-green.svg)]()
-[![Domain](<https://img.shields.io/badge/Domain-Battery%20%7C%20V2G%20%7C%20SmartGrid-orange.svg>)]()
+[![CI](https://github.com/EZONE42/v2g-degradation-optimizer/actions/workflows/ci.yml/badge.svg)](https://github.com/EZONE42/v2g-degradation-optimizer/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/Python-3.11%2B-blue)
+![Solver](https://img.shields.io/badge/LP-SciPy%20HiGHS-green)
+![Tests](https://img.shields.io/badge/tests-37%20passed-brightgreen)
 
-## 📌 Executive Summary
+**질문** — 출퇴근 사이 하루 12시간 넘게 서 있는 통근버스 배터리로 전기를 팔면(V2G) 돈이 되는가?
 
-본 프로젝트는 대형 전기통근버스 20대의 유휴 시간(일일 약 12시간 차고지 대기)을 활용한 전력망 연계(V2G) 운영 모델입니다. 단순 SMP 전력 판매 차익 거래에 치중한 기존 연구와 달리, **전기화학적 수명 열화(Aging Penalty)와 충·방전 왕복 손실(Efficiency)**을 정량 모델링하여 실제 손익 구조를 규명했습니다.
-
-![Scenario Comparison](assets/v2g_cost_comparison.png)
-
----
-
-## 🔬 Mathematical Formulation
-
-본 모델은 LG HG2 실측 셀 데이터를 기반으로 팩 단위 보정 계수를 적용한 열화 방정식을 채택했습니다.
-
-### 1. Cycle Degradation Model ($k_{cyc}$)
-
-$$
-k_{cyc} = 0.844 \left[ DoD^2 \left(\frac{T}{308.15}\right)^3 C^{0.5} \right]^{0.458}
-$$
-
-$$
-\Delta EFC = \frac{1}{2} \sum |\Delta SOC| \times SOH
-$$
-
-* $DoD$: Depth of Discharge ($\max(SOC) - \min(SOC)$)
-* $T$: Operating temperature ($298.15\,\text{K}$)
-* $C$: C-rate during charge/discharge
-
-### 2. Economic Optimization Objective
-
-$$
-\min \text{Total Cost} = \sum_{t} \left( C_{\text{KEPCO}}(t) \cdot P_{\text{chg}}(t) - P_{\text{SMP}}(t) \cdot P_{\text{dis}}(t) \cdot \eta + C_{\text{deg}}(t) \right) + C_{\text{infra}}
-$$
-
-### 3. Sensitivity Analysis (민감도 분석)
-
-효율 개선(0.90 → 0.95) 및 하계 고온 운행 조건(15℃ ~ 35℃)에 따른 민감도 분석 결과입니다.
-
-![Sensitivity Analysis](assets/v2g_sensitivity_analysis.png)
-
-* **효율 민감도**: 왕복 효율이 90%에서 95%로 개선될 경우 전력 손실 비용이 감소하여 연간 순운영비가 약 8% 절감되나, 여전히 V2G 역송 손실 구간을 벗어나지 못함을 확인했습니다.
-* **온도 민감도**: 배터리 팩 평균 온도가 15℃에서 35℃로 상승할 경우 비선형 아레니우스 가속 효과로 인해 연간 열화 비용이 약 1.8배 증가하여, 차고지 공조 및 냉각 인프라 투자의 중요성을 입증했습니다.
+**답** — 현행 요금·SMP 체계에서는 **아니다.** 가장 싼 운영은 **밤에 차고지에서 충전만 하는 B안(V1G)** 이고,
+V2G로 1 kWh를 팔 때마다 B안보다 **38.8원 손해**다. 판 만큼 다시 사는 전기(왕복효율 81 %)와 추가 열화가
+판매 수입을 넘기 때문이다. V2G가 본전이 되려면 SMP 위에 **kWh당 52원(운영), 양방향 충전기까지 포함하면 127원**의
+추가 보상이 필요하다. 이 결론은 시험한 모든 가정(SMP 기간, 효율, 열화 보정, 가격 예측 오차, 한파, 팩 가격)에서 유지된다.
 
 ---
 
-## 📊 Results & Key Findings
+## 1. 결과 (2025년 실측 SMP·기온, 운행일 244일, 버스 20대)
 
-| 시나리오                 | 충전 방식 및 V2G 운영                 | 연간 순운영비(원) | 경제성 평가                              |
-| :----------------------- | :------------------------------------ | :---------------: | :--------------------------------------- |
-| **A (Day Chg)**    | 주간/일반 중간부하 완속 충전          |      1.83억      | 기준 운영안                              |
-| **B (Night V1G)**  | **심야 경부하 집중 충전 (V1G)** | **1.41억** | **연간 약 4,240만 원 절감 (최적)** |
-| **C (Active V2G)** | B안 + 주간 고빈도 전력 방전           |      1.62억      | 열화 및 효율 손실로 순손실 발생          |
-| **D (Peak V2G)**   | B안 + 피크 시간 선별 방전             |      1.50억      | C안 대비 손실 완화                       |
+| 운영안 | 연간 운영비 | B안 대비 | 판매량 | 평균 판매가 | 판매 1 kWh당 손익 | 10년 용량 손실 |
+|---|---:|---:|---:|---:|---:|---:|
+| A 이천 주간 충전만 | 2.351억 | +0.424억 | – | – | – | 13.43 % |
+| **B 야간 차고지 충전 (V1G)** | **1.927억** | **0** | – | – | – | **11.33 %** |
+| C 이천 낮 판매 (적극 V2G) | 1.978억 | +0.051억 | 131.6 MWh | 149.2원 | **−38.8원** | 12.68 % |
+| D 이천 고가 시간 선별 판매 | 1.927억 | +0.000억 | 10.9 MWh | 177.2원 | −4.1원 | 11.43 % |
+| E 차고지 저녁·야간 판매 | 1.929억 | +0.002억 | 41.2 MWh | 140.1원 | −4.7원 | 11.48 % |
 
-### 💡 Core Takeaways
+운영비 = 충전 전력량요금 + 기본요금 + 겨울 팩 보온 + 열화비 − 판매수입. 견적 전 설비비(충전기)는 섞지 않고 따로 보고한다
+([`results/.../scenarios.csv`](results/smp2025_deghg2_etacfg_fcperfect/scenarios.csv)의 `capex_annual_eok`).
+D·E처럼 "가끔만 파는" 운영은 거의 본전이지만 양방향 충전기 10기(연 3,500만 원 상각)를 회수하지 못한다.
 
-1. **현행 전력 단가 체계의 한계**: 현행 KEPCO 심야 요금과 SMP 차익만으로는 방전 시 발생하는 효율 손실(Round-trip loss) 및 배터리 감가상각비를 보전하지 못해, **V2G 실행 시 1kWh당 약 25원 ~ 38.8원의 순손실**이 발생합니다.
-2. **정책 보상 단가(BEP) 제언**:
-   * 순운영 손실 상쇄 최소 인센티브: **43원 ~ 51원/kWh**
-   * 양방향 충전기 인프라(10기, 3.5억 원 / 10년 상각) 회수 포함 단가: **약 125원/kWh**
+![운영안별 연간 운영비](assets/scenario_costs.png)
+
+### V2G 1 kWh가 손해인 이유 (C안)
+
+![판매 1 kWh 손익 분해](assets/v2g_margin_waterfall.png)
+
+판매가 **149.2원** − 다시 채우는 충전비 **120.4원** − 추가 열화비 **67.6원** = **−38.8원/kWh**.
+통근 운행에 필요한 SOC를 지키려면 판 만큼 다시 사야 하고(왕복효율 0.9 × 0.9 = 81 %), 낮 시간 충·방전이 늘어 사이클 열화가 커진다.
+
+### 손익분기 — 정책 보상이 얼마면 V2G를 하겠는가
+
+| 운영안 | 운영 본전 보상 b | 양방향 충전기 포함 b |
+|---|---:|---:|
+| C 이천 낮 판매 | 52원/kWh | 127원/kWh |
+| D 고가 시간 선별 | 44원/kWh | 128원/kWh |
+| E 차고지 저녁 판매 | 62원/kWh | 157원/kWh |
+
+![손익분기 곡선](assets/breakeven.png)
+
+### 민감도 — 결론이 뒤집히는 가정이 있는가
+
+| 조건 | B안 운영비 | C안 1 kWh당 손익 | 최적안 |
+|---|---:|---:|---|
+| **기준** (2025 SMP, HG2 보정, 효율 0.90) | 1.927억 | −38.8원 | B (D와 동률) |
+| 최근 12개월 SMP (2025.10–2026.09) | 1.920억 | −24.9원 | B |
+| 효율 0.95 (낙관) | 1.874억 | −29.7원 | B |
+| 보정 없는 B1×1.3 열화 | 1.872억 | −32.3원 | B |
+| SMP 예측 = 전날 실적 | 1.927억 | −49.9원 | B |
+| SMP 예측 = 1주 전 같은 요일 | 1.927억 | −50.9원 | B |
+| 한파 전비 (겨울 ×1.354) | 2.037억 | −32.4원 | B (D와 동률) |
+| 배터리 팩 가치 +50 % | 2.292억 | −61.1원 | B |
+
+![민감도](assets/sensitivity.png)
+
+### 그 밖의 결론
+
+- **SOC 하한은 20 %가 비용 최소**: 5 %p 올릴 때마다 연 540만–590만 원 · 10년 손실 0.8–0.9 %p 증가
+  ([`soc_floor.csv`](results/smp2025_deghg2_etacfg_fcperfect/soc_floor.csv)). BMS SOC 추정 오차를 감안한 운영 권장은 25 %.
+- **B안 투자 판단의 열쇠는 차고지 충전기 단가**: B는 A보다 운영비가 연 4,237만 원 싸지만 차고지 충전기 10기가 필요하다.
+  10년 상각 기준 **기당 3,577만 원 이하**여야 B가 A보다 싸다 (현재 가정 3,200만 원 → 연 380만 원 우위). 견적이 이 선을 넘으면 A가 낫다.
+- **팩이 B안에서 가장 오래 간다**: 10년 손실 11.3 %, 20년 안에 SOH 80 %에 닿지 않는다. A안(이천 낮 충전)은 높은 SOC로
+  오래 서 있어 달력 열화가 커지고 18.5년에 SOH 80 %에 닿는다.
+
+![대표일 SOC 궤적](assets/soc_profiles.png)
 
 ---
 
-## 🚀 How to Run
+## 2. 모델
+
+### 2.1 하루 충·방전 LP (30분 × 48칸, 전날 19:00 → 당일 19:00, 버스 1대 대표)
+
+| 시간 | 장소 | 충전 | 판매 |
+|---|---|---|---|
+| 19:00–07:00 | 지역 차고지 | B–E: 30 kW | E: 30 kW |
+| 07:00–08:30 / 17:30–19:00 | 운행 (편도 70 km) | – | – |
+| 08:30–17:30 | 이천 공장 | A: 30 kW, B–E: 5 kW (계약 100 kW ÷ 20대) | C·D: 30 kW |
+
+```
+min  Σ_k [ π_buy(k)·c_k − (SMP_k + b)·d_k + (λ_deg/η_d)·d_k + h·E_k ] · Δt
+s.t. E_{k+1} = E_k + η_c·c_k·Δt − d_k·Δt/η_d − e_drive(k)      에너지 수지
+     L·Q ≤ E_k ≤ 0.9·Q,   E_48 = E_0                             SOC 범위 · 하루 주기
+     0 ≤ c_k ≤ P_c(장소),  0 ≤ d_k ≤ P_d(장소),  c_k + d_k ≤ P_max  충전기 1기
+```
+
+- `π_buy`: 한전 전기차 충전전력(고압) 계절·시간대 요금 + 기후환경·연료비조정 14원 × 전력기금 1.027
+- `λ_deg`: 방전 처리량 열화 벌점 (봄가을 8.0 / 여름 6.3 / 겨울 15.7 원/kWh) × 운영안 가중 (C ×1, D ×4)
+- `h`: 높은 SOC 대기 비용 0.674 원/kWh·h (B1 달력 열화의 SOC 기울기를 팩 가치로 환산)
+- 열화는 비선형이므로 LP 밖에서 연간 시계열로 정확히 계산한다 (LP 안의 λ·h는 스케줄을 유도하는 가격 신호).
+
+### 2.2 배터리 열화 — NREL BLAST-Lite NMC_Gr_50Ah_B1 × 1.3 + LG HG2 실측 온도 보정
+
+```
+SOH = 1 − q_cal − q_cyc
+k_cal = 36.2·exp[−4.4·(T/308.15)^−3·(U_a(SOC)/0.123)^(1/3)]       q_cal ← q_cal + 1.3·Φ(q_cal, Δday/10⁴; k_cal, 0.708)
+k_cyc = 0.844·[DoD²·(T/308.15)³·C^0.5]^0.458 · f_cyc(T)            q_cyc ← q_cyc + 1.3·Φ(q_cyc, ΔEFC/10⁵; k_cyc, 0.467)
+Φ(q, Δx; k, p) = k·p·(q/k)^((p−1)/p)·Δx          ΔEFC = ½·Σ|ΔSOC|·SOH,   DoD = max − min SOC (하루)
+```
+
+`f_cyc(T)` = HG2 228셀 실측 순사이클 손실 ÷ B1×1.3 사이클 손실 (SOC 10–90 %, 1/3C, 300–1,600 EFC 구간 중앙값).
+**보정 배수는 손으로 넣은 값이 아니라 실측 자료에서 재현된다** (`python -m v2g_optimizer calibrate`, 테스트로 고정):
+
+| 온도 | 0 ℃ | 10 ℃ | 25 ℃ | 40 ℃ |
+|---|---:|---:|---:|---:|
+| f_cyc | 2.00 | 1.70 | 0.90 | 0.77 |
+
+팩 온도는 이천 ASOS 시간별 실측 기온으로 1차 열모델(시정수 8 h)을 돌리고, 충전기 연결·운행 중에는 10 ℃까지 보온하며
+차고지 보온 전력은 충전 요금으로 비용에 넣는다. 열화비 = 10년 손실 ÷ 20 % × 팩 가치($128/kWh × 1,331.4원) × 20대 ÷ 10년.
+
+### 2.3 편도 운행 에너지
+
+`(용량 384 ÷ 인증 주행거리 447 km) × (만석 22,245 kg ÷ 공차 17,275 kg) × 계절 배수 × 70 km`
+→ 봄가을 77.43 / 여름 92.92 / 겨울 88.23 kWh. 팀 시트 「일렉시티2층전기버스_비용계산_쉬운정리」의 2_전비·충전 탭과 같다.
+
+---
+
+## 3. 데이터
+
+| 자료 | 파일 | 출처 |
+|---|---|---|
+| 육지 시간별 SMP 2025-01-01 ~ 2026-09-30 | `data/smp_kpx_hourly_*.csv` | 전력거래소 EPSIS |
+| 이천 시간별 기온 2024–2025 | `data/temp_icheon_asos203_*.csv` | 기상청 ASOS 203 (2026 날짜는 2025 같은 날로 대체) |
+| LG INR18650HG2 228셀 점검 용량 | `data/hg2_checkups_luh_blank_2024.csv` | Luh & Blank (2024), *Sci. Data* 11, [10.1038/s41597-024-03831-x](https://doi.org/10.1038/s41597-024-03831-x) — `scripts/extract_hg2.py`로 추출 |
+| 전기차 충전요금 · 기본요금 | `config/default.yaml` | 한전 2026-04-16 요금표 |
+| 차량 제원 | `config/default.yaml` | 현대차 일렉시티 2층 카탈로그 2026.01 |
+| 열화 모델 | `v2g_optimizer/degradation.py` | NREL [BLAST-Lite](https://github.com/NREL/BLAST-Lite) B1; Gasper et al. 2023, *J. Energy Storage* 73 |
+
+모든 입력은 `config/default.yaml` 한 곳에 있고, 값마다 상태(확인 · 추정 · 가정 · 견적 전)를 표시했다.
+
+---
+
+## 4. 검증
+
+`pytest` 37개가 CI에서 매번 돈다.
+
+- **회귀**: 팀 최종 모델(v5, 2026-10-21) 결과를 그대로 재현 — A 2.350 · B 1.927 · C 1.978 · D 1.927억, C안 손익 분해 149.2 − 120.4 − 67.6 = −38.8원
+- **물리 제약**: 계절별 대표일 × 운영안마다 에너지 수지 잔차 < 10⁻⁶ kWh, SOC 범위, 하루 주기, 충전기 1기 동시 사용 금지
+- **에너지 회계**: V2G 추가 구매량 = 판매량 ÷ 왕복효율 (±1 %)
+- **열화**: HG2 보정 배수 재현, Φ 누적 = 닫힌 식 수렴, 온도·SOC·DoD 단조성
+- **입력**: SMP 365일 무결성, 2025 운행일 244일, 한전 시간대 구분, 설정 덮어쓰기가 원본을 오염시키지 않음
+
+---
+
+## 5. 실행
 
 ```bash
-# 가상환경 활성화 및 패키지 설치
-source venv/Scripts/activate
 pip install -r requirements.txt
+python -m v2g_optimizer all            # 보정 재현 + 5개 운영안 + SOC 하한 + 손익분기 + 민감도 + 그림 (약 3분)
 
-# 시뮬레이션 및 차트 생성 실행
-python main.py --config config/parameters.yaml
+python -m v2g_optimizer run --smp recent --eta 0.95      # 조건 바꿔 한 번 돌리기
+python -m v2g_optimizer run --forecast d1                # 전날 SMP로 계획 → 실제 SMP로 정산
+python -m v2g_optimizer breakeven
+pip install -r requirements-dev.txt && pytest -q         # 테스트
+```
+
+결과는 `results/<조건 태그>/`(scenarios.csv · results.json · breakeven.json · soc_floor.csv)와 `assets/`(그림)에 쓴다.
+현장 실측값(노선 전비, 충전기 견적 등)이 생기면 `config/default.yaml`만 고치면 된다.
+
+```
+v2g_optimizer/
+├── params.py       설정 로딩 · 실행 옵션 · 편도 에너지
+├── data.py         SMP · 기온 · 운행일
+├── timegrid.py     하루 48칸 장소 · 계절 · 한전 시간대 요금
+├── scheduler.py    하루 LP (HiGHS)
+├── degradation.py  BLAST-Lite B1 + HG2 보정 · 수명 · 열화비
+├── thermal.py      팩 온도 · 보온 전력
+├── simulate.py     연간 실행 · 비용 집계
+├── scenarios.py    A–E 운영안 · 탐색 격자
+├── breakeven.py    손익분기 보상 단가 (이분법)
+├── calibration.py  HG2 보정 배수 재현
+├── reporting.py    표 · 그림
+└── cli.py          명령줄
 ```
 
 ---
 
-### 5. 실행 및 GitHub 원격 Push
+## 6. 한계와 다음 단계
 
-터미널에서 모델을 실행하여 차트를 생성하고, 모든 파일을 커밋하여 GitHub에 푸시합니다.
+| 한계 | 영향 | 다음 단계 |
+|---|---|---|
+| 전비·충방전 효율이 인증값·가정 | 판매 1 kWh 손익 ±10원 수준 (효율 0.95 시 −29.7원) | 노선 실측 전비, 충전기 실효율 측정 |
+| HG2 셀 보정을 팩에 그대로 적용, 팩 온도 1차 모델 | 열화비 절대값 | BMS의 SOC·온도·SOH 로그로 검증 |
+| SMP를 계획 시점에 안다고 가정 | KPX 육지 SMP는 하루 전 결정되므로 현행 시장에선 타당. 실시간 시장 전환 시 예측 오차만큼 불리 (전날 예측 시 −49.9원) | 실시간 시장 도입 시 예측 SMP 기반 스케줄로 재평가 |
+| 버스 20대를 대표 1대로 계산 | 차량별 운행 편차 미반영 | 차량별 스케줄 · 충전기 배정 LP |
+| 설비비가 견적 전 값 | B안의 A안 대비 우위가 차고지 충전기 단가에 좌우 | 견적 반영 (`capex`) |
+| 2026 기온을 2025로 대체 | 최근 12개월 SMP 실행의 열화 계산 | 2026 ASOS 자료 추가 |
 
-```bash
-# 1. 시뮬레이션 실행 (콘솔 결과 출력 + assets/v2g_cost_comparison.png 자동 생성)
-python main.py --config config/parameters.yaml
+---
 
-# 2. requirements.txt 갱신 (matplotlib 포함)
-pip freeze > requirements.txt
+## 팀
 
-# 3. 변경 사항 스테이징 및 커밋
-git add .
-git commit -m "feat: Add cost comparison visualization and full README documentation"
+KG 청년 이차전지 미래기술 아카데미 14기 1조 「사랑의 빠떼리」 — 엄예준(조장) · 이지원 · 차경호 · 신지윤 · 궁민지 / 멘토 강용빈
 
-# 4. GitHub Push
-git push -u origin main
-```
+이 저장소는 팀의 최종 Python 모델(`v2g_model.py`, 2026-10-21)을 모듈 구조로 재구성하고, 회귀 테스트·HG2 보정 재현·손익분기 이분법·SMP 예측 오차 시험·충전기 단가 상한 분석을 더한 버전이다.
