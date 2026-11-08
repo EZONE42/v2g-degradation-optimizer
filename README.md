@@ -41,6 +41,15 @@ $$
 \min \text{Total Cost} = \sum_{t} \left( C_{\text{KEPCO}}(t) \cdot P_{\text{chg}}(t) - P_{\text{SMP}}(t) \cdot P_{\text{dis}}(t) \cdot \eta + C_{\text{deg}}(t) \right) + C_{\text{infra}}
 $$
 
+### 3. Sensitivity Analysis (민감도 분석)
+
+효율 개선(0.90 → 0.95) 및 하계 고온 운행 조건(15℃ ~ 35℃)에 따른 민감도 분석 결과입니다.
+
+![Sensitivity Analysis](assets/v2g_sensitivity_analysis.png)
+
+* **효율 민감도**: 왕복 효율이 90%에서 95%로 개선될 경우 전력 손실 비용이 감소하여 연간 순운영비가 약 8% 절감되나, 여전히 V2G 역송 손실 구간을 벗어나지 못함을 확인했습니다.
+* **온도 민감도**: 배터리 팩 평균 온도가 15℃에서 35℃로 상승할 경우 비선형 아레니우스 가속 효과로 인해 연간 열화 비용이 약 1.8배 증가하여, 차고지 공조 및 냉각 인프라 투자의 중요성을 입증했습니다.
+
 ---
 
 ## 📊 Results & Key Findings
