@@ -1,0 +1,25 @@
+fleet:
+  bus_count: 20
+  battery_capacity_kwh: 384.0  # 현대 일렉시티 2층버스
+  annual_operating_days: 250
+  daily_mileage_km: 120.0
+  consumption_kwh_per_km: 1.5   # 일일 주행소모량: 180 kWh/대
+
+degradation:
+  nominal_temp_k: 308.15        # 기준 온도 (35℃)
+  operating_temp_k: 298.15      # 상온 운행 (25℃)
+  cycle_coeff: 0.844
+  exponent: 0.458
+  cell_cost_per_kwh: 130000     # 배터리 교체/감가 원가 (원/kWh)
+
+infra:
+  bi_directional_chargers: 10
+  charger_unit_cost: 35000000   # 양방향 충전기 대당 3,500만 원
+  depreciation_years: 10        # 10년 균등 상각 (연 3,500만 원)
+
+tariffs:
+  kepco_night_tou: 95.0         # 심야 경부하 완속 충전 단가 (원/kWh)
+  kepco_day_tou: 175.0          # 주간 중간/최대부하 단가 (원/kWh)
+  smp_average: 135.0            # 전력거래소 평균 SMP (원/kWh)
+  smp_peak: 160.0               # 피크 시간대 SMP (원/kWh)
+  efficiency: 0.92              # 충방전 왕복 효율
