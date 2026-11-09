@@ -40,3 +40,15 @@ def test_more_cycling_more_loss(params):
         b.step_day(params, cyc, temp)
     assert b.q_cyc > a.q_cyc and b.soh < a.soh
     assert a.q_cyc == 0.0
+
+
+def test_hold_cost_per_kwh_h_verification(params):
+    """Verifies calendar aging hold cost penalty derivation around SOC 0.5 at 15C over 10 years."""
+    from v2g_optimizer.degradation import hold_cost_per_kwh_h
+    cost = hold_cost_per_kwh_h(params, temp_c=15.0, years=10)
+    # Ground truth: 0.6743 KRW / kWh-h
+    assert cost == pytest.approx(0.6743, abs=0.001)
+    # Temperature sensitivity: hotter pack accelerates calendar aging penalty
+    cost_hot = hold_cost_per_kwh_h(params, temp_c=35.0, years=10)
+    cost_cold = hold_cost_per_kwh_h(params, temp_c=5.0, years=10)
+    assert cost_hot > cost > cost_cold

@@ -1,9 +1,9 @@
 """명령줄 진입점: python -m v2g_optimizer <command> [options]
 
-  run          A–E 운영안 실행 → results/<tag>/scenarios.csv, results.json
-  breakeven    C·D·E 손익분기 추가 보상 단가 (이분법)
-  sensitivity  SMP 기간·효율·열화 보정·SMP 예측 오차별 결과 비교
-  soc-floor    B안 SOC 하한 20–40 % 비교
+  run          A-E 운영안 실행 -> results/<tag>/scenarios.csv, results.json
+  breakeven    C/D/E 손익분기 추가 보상 단가 (이분법)
+  sensitivity  SMP 기간/효율/열화 보정/SMP 예측 오차별 결과 비교
+  soc-floor    B안 SOC 하한 20-40 % 비교
   calibrate    HG2 실측 자료로 사이클 온도 보정 배수 재현
   all          위 전부 + README용 그림(assets/)
 """
@@ -38,7 +38,7 @@ def _opts(a) -> RunOptions:
 def cmd_run(a, figures: bool = False) -> list[dict]:
     p = load_params(a.config, _opts(a))
     ctx = Context.build(p)
-    _log(f"[{p.opts.tag()}] 운행일 {len(ctx.days)}일, SOC 보유비용 {ctx.hold:.4f} 원/kWh·h")
+    _log(f"[{p.opts.tag()}] 운행일 {len(ctx.days)}일, SOC 보유비용 {ctx.hold:.4f} 원/kWh/h")
     res = []
     for s in S.STANDARD:
         t = time.time()
@@ -64,7 +64,7 @@ def cmd_run(a, figures: bool = False) -> list[dict]:
         prof = {r["name"]: {"winter": typical_profile(r, [12, 1, 2], p.q), "summer": typical_profile(r, [7, 8], p.q)}
                 for r in res if r["name"] in ("B", "C")}
         plot_profiles(prof, [clock(p, k) for k in range(p.n_step)], ASSETS / "soc_profiles.png")
-    _log(f"→ {out.relative_to(ROOT)}/scenarios.csv")
+    _log(f"-> {out.relative_to(ROOT)}/scenarios.csv")
     return rows
 
 
@@ -147,7 +147,7 @@ def main(argv=None) -> None:
     ap.add_argument("--config", type=Path, default=None, help="설정 YAML (기본 config/default.yaml)")
     ap.add_argument("--smp", default="2025", choices=["2025", "recent"])
     ap.add_argument("--deg", default="hg2", choices=["hg2", "b1"])
-    ap.add_argument("--eta", type=float, default=None, help="충·방전 효율 (각각)")
+    ap.add_argument("--eta", type=float, default=None, help="충/방전 효율 (각각)")
     ap.add_argument("--forecast", default="perfect", choices=["perfect", "d1", "d7"])
     a = ap.parse_args(argv)
     if a.command == "run":
