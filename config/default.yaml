@@ -16,7 +16,7 @@ fleet:
   seats: 71                    # confirmed — 1층 12 + 2층 59
   passenger_kg: 70             # assumed
   one_way_km: 70               # assumed — 지역 차고지 ↔ 이천 (차고지 이동 포함)
-  season_multiplier:           # Lee et al. 2024, Energy Convers. Manag. 306, 118289 (4·14 ℃ 보간), 여름은 팀 지정
+  season_multiplier:           # Lee et al. 2024, Energy Convers. Manag. 306, 118289 (4·14 ℃ 보간), 여름철 냉방 가중치
     spring_fall: 1.0
     summer: 1.2
     winter: 1.1394

@@ -1,4 +1,4 @@
-"""회귀: 팀 v5 결과(2026-10-21, 가이드 항목별 정리본 표)를 그대로 재현해야 한다."""
+"""회귀: v5 기준 결과(2026-10-21)를 그대로 재현해야 한다."""
 import pytest
 
 from v2g_optimizer import scenarios as S
